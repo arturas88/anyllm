@@ -1015,6 +1015,19 @@ final class Schema
                     );
                 }
 
+                // Coerce single-element arrays to scalar for builtin types (LLM sometimes returns ["value"] instead of "value")
+                $type = $property->getType();
+                if ($type instanceof ReflectionNamedType && $type->isBuiltin() && is_array($value) && !$arrayOfAttr) {
+                    if (count($value) === 1) {
+                        $value = reset($value);
+                    } elseif (count($value) > 1 && $type->getName() === 'string') {
+                        // Multiple values for a string field - join them or take first
+                        $value = reset($value);
+                    } elseif (empty($value)) {
+                        $value = $type->allowsNull() ? null : ($type->getName() === 'string' ? '' : null);
+                    }
+                }
+
                 $property->setValue($instance, $value);
             } elseif ($property->hasDefaultValue()) {
                 // Set default value if property has one and wasn't found in data
